@@ -1,0 +1,1648 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Xanh SM Driver - Mô phỏng App Tài xế</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Font Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <!-- Font Awesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            xanh: {
+              DEFAULT: '#00B5AD',
+              dark: '#008E88',
+              light: '#E6F7F6',
+              deep: '#0A2E36',
+              navy: '#0F3D47',
+            }
+          },
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    * { -webkit-tap-highlight-color: transparent; }
+    body {
+      font-family: 'Inter', sans-serif;
+      background: linear-gradient(135deg, #072228 0%, #0A2E36 50%, #006661 100%);
+      min-height: 100vh;
+      margin: 0;
+    }
+    .phone-frame {
+      width: 100%;
+      height: 100dvh;
+      background: #F4F7F8;
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+    @media (min-width: 640px) {
+      .phone-frame {
+        width: 414px;
+        height: 852px;
+        max-height: 94vh;
+        border-radius: 40px;
+        box-shadow: 0 30px 80px rgba(0, 0, 0, 0.55), 0 0 0 10px #162428, 0 0 0 12px #2c3e44;
+      }
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    @keyframes slideUp {
+      from { transform: translateY(100%); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+    .animate-slide-up { animation: slideUp 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: scale(0.96); }
+      to { opacity: 1; transform: scale(1); }
+    }
+    .animate-fade-in { animation: fadeIn 0.25s ease-out forwards; }
+
+    .progress-ring__circle {
+      transition: stroke-dashoffset 0.25s linear;
+      transform: rotate(-90deg);
+      transform-origin: 50% 50%;
+    }
+  </style>
+</head>
+<body class="flex items-center justify-center sm:p-4">
+
+  <!-- Khung Ứng dụng Di động -->
+  <div class="phone-frame" id="app">
+
+    <!-- 1. Thanh trạng thái giả lập (Status Bar) -->
+    <div class="bg-xanh-deep text-white px-5 pt-2.5 pb-1.5 flex items-center justify-between text-xs font-semibold shrink-0 z-30 select-none">
+      <span id="status-time">09:41</span>
+      <div class="hidden sm:block w-24 h-4 bg-black rounded-full mx-auto -mt-1 opacity-80"></div>
+      <div class="flex items-center gap-2 text-[11px]">
+        <i class="fa-solid fa-signal"></i>
+        <i class="fa-solid fa-wifi"></i>
+        <span class="flex items-center gap-1">
+          <span id="status-phone-bat">94%</span>
+          <i class="fa-solid fa-battery-full text-emerald-400"></i>
+        </span>
+      </div>
+    </div>
+
+    <!-- 2. Vùng nội dung chính (Pages) -->
+    <div class="flex-1 relative overflow-hidden flex flex-col">
+
+      <!-- ================= TAB 1: TRANG CHỦ ================= -->
+      <section id="tab-home" class="flex-1 flex flex-col relative overflow-hidden">
+        <div class="bg-xanh-deep text-white px-4 pb-3 pt-1 rounded-b-2xl shadow-md z-20 shrink-0">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <div class="relative shrink-0">
+                <div class="w-11 h-11 rounded-full bg-gradient-to-br from-xanh to-emerald-400 flex items-center justify-center text-white font-bold text-lg border-2 border-white/30 shadow">
+                  <span id="header-avatar">N</span>
+                </div>
+                <span id="header-online-dot" class="absolute bottom-0 right-0 w-3.5 h-3.5 rounded-full bg-slate-400 border-2 border-xanh-deep"></span>
+              </div>
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5">
+                  <h2 id="header-driver-name" class="font-bold text-sm truncate">Nguyễn Văn An</h2>
+                  <span class="bg-amber-400/20 text-amber-300 text-[10px] font-bold px-1.5 py-0.5 rounded-full flex items-center gap-0.5 shrink-0">
+                    <i class="fa-solid fa-star text-[9px]"></i>
+                    <span id="header-rating">4.98</span>
+                  </span>
+                </div>
+                <p class="text-[11px] text-teal-200/90 truncate" id="header-vehicle">VF e34 • 51K-888.99</p>
+              </div>
+            </div>
+            <button id="btn-sound-toggle" onclick="toggleSound()" title="Bật/tắt âm thanh" class="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center transition active:scale-95 shrink-0">
+              <i id="sound-icon" class="fa-solid fa-volume-high text-xanh text-sm"></i>
+            </button>
+          </div>
+
+          <div class="grid grid-cols-3 gap-2 mt-3">
+            <div class="bg-white/10 rounded-xl px-2.5 py-1.5 flex items-center gap-1.5">
+              <i class="fa-solid fa-bolt text-emerald-400 text-xs"></i>
+              <div class="leading-tight">
+                <div class="text-[11px] font-bold" id="header-ev-battery">86% • 240km</div>
+                <div class="text-[9px] text-teal-200/80">Pin VinFast</div>
+              </div>
+            </div>
+            <div class="bg-white/10 rounded-xl px-2.5 py-1.5 flex items-center gap-1.5">
+              <i class="fa-solid fa-circle-check text-xanh text-xs"></i>
+              <div class="leading-tight">
+                <div class="text-[11px] font-bold" id="header-accept-rate">96%</div>
+                <div class="text-[9px] text-teal-200/80">Tỷ lệ nhận</div>
+              </div>
+            </div>
+            <div class="bg-white/10 rounded-xl px-2.5 py-1.5 flex items-center gap-1.5 cursor-pointer" onclick="switchTab('income')">
+              <i class="fa-solid fa-wallet text-amber-300 text-xs"></i>
+              <div class="leading-tight">
+                <div class="text-[11px] font-bold truncate" id="header-today-income">0đ</div>
+                <div class="text-[9px] text-teal-200/80">Hôm nay</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="flex-1 relative bg-[#E8F1F2] overflow-hidden" id="map-container">
+          <canvas id="mapCanvas" class="w-full h-full block"></canvas>
+
+          <div class="absolute top-3 left-3 bg-white/95 backdrop-blur px-3 py-1.5 rounded-full shadow-md flex items-center gap-2 z-10 border border-slate-100">
+            <span class="w-2 h-2 rounded-full bg-xanh animate-ping"></span>
+            <span class="text-xs font-semibold text-xanh-deep" id="map-city-label">TP. Hồ Chí Minh</span>
+          </div>
+
+          <div class="absolute top-3 right-3 flex flex-col gap-2 z-10">
+            <button onclick="triggerFakeRide()" class="bg-amber-500 hover:bg-amber-600 text-white text-[11px] font-bold px-3 py-2 rounded-full shadow-lg flex items-center gap-1.5 active:scale-95 transition">
+              <i class="fa-solid fa-bolt"></i>
+              <span>Nổ cuốc ngay</span>
+            </button>
+          </div>
+
+          <div id="waiting-banner" class="hidden absolute bottom-24 left-1/2 -translate-x-1/2 bg-xanh-deep/90 backdrop-blur text-white text-xs font-medium px-4 py-2 rounded-full shadow-lg z-10 flex items-center gap-2 whitespace-nowrap">
+            <i class="fa-solid fa-satellite-dish text-xanh animate-pulse"></i>
+            <span id="waiting-text">Đang tìm kiếm khách hàng quanh bạn...</span>
+          </div>
+
+          <div id="online-control-panel" class="absolute bottom-3 left-3 right-3 bg-white rounded-2xl p-3 shadow-xl border border-slate-100 z-10">
+            <div class="flex items-center justify-between gap-3">
+              <div>
+                <p class="text-[11px] font-medium text-slate-500" id="status-subtitle">Bạn đang ngoại tuyến</p>
+                <p class="text-sm font-bold text-xanh-deep" id="status-title">Bật để nhận cuốc Xanh SM</p>
+              </div>
+              <button id="btn-toggle-online" onclick="toggleOnlineStatus()" class="px-5 py-3 rounded-xl font-bold text-sm text-white bg-xanh hover:bg-xanh-dark shadow-lg shadow-xanh/30 transition active:scale-95 flex items-center gap-2 shrink-0">
+                <i class="fa-solid fa-power-off"></i>
+                <span id="btn-toggle-text">Bật hoạt động</span>
+              </button>
+            </div>
+          </div>
+
+          <div id="active-ride-panel" class="hidden absolute bottom-0 left-0 right-0 bg-white rounded-t-3xl shadow-[0_-10px_30px_rgba(0,0,0,0.18)] p-4 z-20 animate-slide-up border-t border-slate-100">
+            <div class="flex items-center justify-between mb-3">
+              <div class="flex items-center gap-2">
+                <span id="ride-step-badge" class="bg-xanh-light text-xanh-dark text-[11px] font-bold px-2.5 py-1 rounded-full">Đang đến điểm đón</span>
+                <span id="ride-service-badge" class="bg-xanh-deep text-white text-[10px] font-bold px-2 py-1 rounded-full">Xanh SM Taxi</span>
+              </div>
+              <div class="text-right">
+                <div class="text-sm font-extrabold text-xanh-dark" id="active-ride-price">65.000đ</div>
+                <div class="text-[10px] text-slate-500" id="active-ride-payment">Tiền mặt</div>
+              </div>
+            </div>
+
+            <div class="bg-slate-50 rounded-2xl p-2.5 flex items-center justify-between mb-3 border border-slate-100">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <div class="w-10 h-10 rounded-full bg-xanh-deep text-white flex items-center justify-center font-bold shrink-0" id="active-customer-avatar">H</div>
+                <div class="min-w-0">
+                  <p class="text-sm font-bold text-slate-800 truncate" id="active-customer-name">Chị Hương</p>
+                  <p class="text-[11px] text-slate-500 flex items-center gap-1">
+                    <i class="fa-solid fa-star text-amber-400"></i> 4.9 • <span id="active-customer-note" class="truncate">Đón trước sảnh A</span>
+                  </p>
+                </div>
+              </div>
+              <div class="flex items-center gap-2 shrink-0">
+                <button onclick="showToast('Đang gọi giả lập cho khách hàng...', 'info')" class="w-9 h-9 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center active:scale-90 transition">
+                  <i class="fa-solid fa-phone text-sm"></i>
+                </button>
+                <button onclick="showToast('Đã gửi tin nhắn: Em đang tới nhé!', 'info')" class="w-9 h-9 rounded-full bg-sky-100 text-sky-700 flex items-center justify-center active:scale-90 transition">
+                  <i class="fa-solid fa-comment-dots text-sm"></i>
+                </button>
+              </div>
+            </div>
+
+            <div class="space-y-1.5 mb-3 text-xs">
+              <div class="flex items-start gap-2">
+                <i class="fa-solid fa-circle-dot text-xanh mt-0.5 shrink-0"></i>
+                <span class="text-slate-700 font-medium line-clamp-1" id="active-pickup-addr">Landmark 81, Bình Thạnh</span>
+              </div>
+              <div class="flex items-start gap-2">
+                <i class="fa-solid fa-location-dot text-rose-500 mt-0.5 shrink-0"></i>
+                <span class="text-slate-700 font-medium line-clamp-1" id="active-dropoff-addr">Chợ Bến Thành, Quận 1</span>
+              </div>
+            </div>
+
+            <div id="trip-meter" class="hidden grid grid-cols-2 gap-2 mb-3 bg-xanh-light/70 rounded-xl p-2.5 border border-xanh/20">
+              <div class="text-center">
+                <div class="text-[10px] text-slate-600 uppercase font-semibold">Quãng đường</div>
+                <div class="text-base font-extrabold text-xanh-deep" id="meter-distance">0.0 km</div>
+              </div>
+              <div class="text-center border-l border-xanh/20">
+                <div class="text-[10px] text-slate-600 uppercase font-semibold">Thời gian</div>
+                <div class="text-base font-extrabold text-xanh-deep" id="meter-time">00:00</div>
+              </div>
+            </div>
+
+            <div class="flex items-center gap-2">
+              <button id="btn-cancel-active-ride" onclick="cancelActiveRide()" class="px-3.5 py-3.5 rounded-xl bg-rose-50 text-rose-600 font-bold text-xs active:scale-95 transition shrink-0">
+                Hủy
+              </button>
+              <button id="btn-ride-action" onclick="advanceRideStep()" class="flex-1 py-3.5 rounded-xl bg-xanh hover:bg-xanh-dark text-white font-bold text-sm shadow-lg shadow-xanh/30 active:scale-95 transition flex items-center justify-center gap-2">
+                <i class="fa-solid fa-location-arrow"></i>
+                <span id="btn-ride-action-text">Đã đến điểm đón</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= TAB 2: THU NHẬP ================= -->
+      <section id="tab-income" class="hidden flex-1 overflow-y-auto no-scrollbar bg-[#F4F7F8] pb-6">
+        <div class="bg-xanh-deep text-white px-4 pt-3 pb-6 rounded-b-3xl shadow-md">
+          <div class="flex items-center justify-between mb-3">
+            <h1 class="text-lg font-bold">Thu nhập</h1>
+            <span class="text-xs bg-white/15 px-3 py-1 rounded-full font-medium">Tuần này</span>
+          </div>
+          <div class="bg-gradient-to-br from-xanh to-teal-600 rounded-2xl p-4 shadow-lg">
+            <p class="text-xs text-teal-100 font-medium">Tổng thu nhập hôm nay</p>
+            <div class="text-3xl font-extrabold mt-1 tracking-tight" id="income-today-total">0đ</div>
+            <div class="grid grid-cols-3 gap-2 mt-4 pt-3 border-t border-white/20 text-center">
+              <div>
+                <div class="text-sm font-bold" id="income-today-trips">0</div>
+                <div class="text-[10px] text-teal-100">Chuyến xe</div>
+              </div>
+              <div>
+                <div class="text-sm font-bold" id="income-today-km">0 km</div>
+                <div class="text-[10px] text-teal-100">Quãng đường</div>
+              </div>
+              <div>
+                <div class="text-sm font-bold" id="income-today-time">0p</div>
+                <div class="text-[10px] text-teal-100">Trực tuyến</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="px-4 -mt-3 space-y-4">
+          <div class="grid grid-cols-2 gap-3">
+            <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-100">
+              <p class="text-[11px] text-slate-500 font-medium">Thu nhập tuần này</p>
+              <p class="text-lg font-extrabold text-xanh-deep mt-1" id="income-week-total">0đ</p>
+            </div>
+            <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-100">
+              <p class="text-[11px] text-slate-500 font-medium">Thu nhập tháng này</p>
+              <p class="text-lg font-extrabold text-xanh-deep mt-1" id="income-month-total">0đ</p>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-100">
+            <div class="flex items-center justify-between mb-4">
+              <h3 class="font-bold text-sm text-xanh-deep">Biểu đồ thu nhập 7 ngày</h3>
+              <span class="text-[11px] text-xanh font-semibold">Đơn vị: nghìn đ</span>
+            </div>
+            <div id="income-chart" class="flex items-end justify-between h-36 gap-2 pt-2"></div>
+          </div>
+
+          <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-100 space-y-3">
+            <h3 class="font-bold text-sm text-xanh-deep">Ví tài xế Xanh SM</h3>
+            <div class="flex items-center justify-between p-3 bg-xanh-light rounded-xl">
+              <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-full bg-xanh text-white flex items-center justify-center">
+                  <i class="fa-solid fa-wallet"></i>
+                </div>
+                <div>
+                  <p class="text-[11px] text-slate-600 font-medium">Ví tiền mặt (Thực nhận)</p>
+                  <p class="text-base font-extrabold text-xanh-deep" id="wallet-cash">0đ</p>
+                </div>
+              </div>
+              <button onclick="withdrawCash()" class="bg-xanh hover:bg-xanh-dark text-white text-xs font-bold px-3.5 py-2 rounded-xl shadow active:scale-95 transition">
+                Rút tiền
+              </button>
+            </div>
+            <div class="flex items-center justify-between p-3 bg-slate-50 rounded-xl">
+              <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-full bg-slate-200 text-slate-700 flex items-center justify-center">
+                  <i class="fa-solid fa-shield-halved"></i>
+                </div>
+                <div>
+                  <p class="text-[11px] text-slate-600 font-medium">Ví ký quỹ / Tín dụng</p>
+                  <p class="text-base font-extrabold text-slate-800" id="wallet-credit">500.000đ</p>
+                </div>
+              </div>
+              <button onclick="showToast('Tính năng nạp tiền ký quỹ giả lập thành công (+100.000đ)!', 'success'); topUpCredit();" class="border border-xanh text-xanh text-xs font-bold px-3.5 py-2 rounded-xl active:scale-95 transition">
+                Nạp thêm
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= TAB 3: LỊCH SỬ ================= -->
+      <section id="tab-history" class="hidden flex-1 flex flex-col bg-[#F4F7F8] overflow-hidden">
+        <div class="bg-xanh-deep text-white px-4 pt-3 pb-4 rounded-b-3xl shadow-md shrink-0">
+          <h1 class="text-lg font-bold mb-3">Lịch sử chuyến đi</h1>
+          <div class="flex gap-2">
+            <button onclick="setHistoryFilter('all')" id="filter-all" class="px-4 py-1.5 rounded-full text-xs font-bold bg-xanh text-white transition">Tất cả</button>
+            <button onclick="setHistoryFilter('completed')" id="filter-completed" class="px-4 py-1.5 rounded-full text-xs font-bold bg-white/15 text-teal-100 transition">Hoàn thành</button>
+            <button onclick="setHistoryFilter('cancelled')" id="filter-cancelled" class="px-4 py-1.5 rounded-full text-xs font-bold bg-white/15 text-teal-100 transition">Đã hủy</button>
+          </div>
+        </div>
+
+        <div id="history-list" class="flex-1 overflow-y-auto no-scrollbar p-4 space-y-3"></div>
+      </section>
+
+      <!-- ================= TAB 4: TÀI KHOẢN ================= -->
+      <section id="tab-account" class="hidden flex-1 overflow-y-auto no-scrollbar bg-[#F4F7F8] pb-8">
+        <div class="bg-xanh-deep text-white px-4 pt-4 pb-8 rounded-b-3xl shadow-md text-center">
+          <div class="w-20 h-20 rounded-full bg-gradient-to-br from-xanh to-emerald-400 flex items-center justify-center text-white font-extrabold text-3xl mx-auto border-4 border-white/25 shadow-lg" id="profile-avatar">N</div>
+          <h2 class="text-lg font-bold mt-2.5" id="profile-name">Nguyễn Văn An</h2>
+          <p class="text-xs text-teal-200 mt-0.5" id="profile-vehicle-text">VinFast VF e34 • 51K-888.99</p>
+        </div>
+
+        <div class="px-4 -mt-5 space-y-4">
+          <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-100 grid grid-cols-3 divide-x divide-slate-100 text-center">
+            <div>
+              <div class="text-base font-extrabold text-amber-500 flex items-center justify-center gap-1">
+                <i class="fa-solid fa-star text-xs"></i>
+                <span id="stat-rating">4.98</span>
+              </div>
+              <div class="text-[10px] text-slate-500 font-medium mt-0.5">Đánh giá</div>
+            </div>
+            <div>
+              <div class="text-base font-extrabold text-xanh-dark" id="stat-accept">96%</div>
+              <div class="text-[10px] text-slate-500 font-medium mt-0.5">Tỷ lệ nhận</div>
+            </div>
+            <div>
+              <div class="text-base font-extrabold text-rose-500" id="stat-cancel">2%</div>
+              <div class="text-[10px] text-slate-500 font-medium mt-0.5">Tỷ lệ hủy</div>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-100 space-y-3">
+            <h3 class="font-bold text-sm text-xanh-deep">Thông tin tài xế & Xe</h3>
+            <div>
+              <label class="text-[11px] font-semibold text-slate-500">Họ và tên</label>
+              <input id="input-driver-name" type="text" class="w-full mt-1 px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm font-medium focus:outline-none focus:border-xanh" />
+            </div>
+            <div class="grid grid-cols-2 gap-2.5">
+              <div>
+                <label class="text-[11px] font-semibold text-slate-500">Loại xe VinFast</label>
+                <select id="input-vehicle-model" class="w-full mt-1 px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm font-medium focus:outline-none focus:border-xanh">
+                  <option value="VinFast VF e34">VinFast VF e34</option>
+                  <option value="VinFast VF 5">VinFast VF 5</option>
+                  <option value="VinFast Feliz S">VinFast Feliz S</option>
+                </select>
+              </div>
+              <div>
+                <label class="text-[11px] font-semibold text-slate-500">Biển số xe</label>
+                <input id="input-vehicle-plate" type="text" class="w-full mt-1 px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm font-medium focus:outline-none focus:border-xanh" />
+              </div>
+            </div>
+            <button onclick="saveDriverProfile()" class="w-full py-2.5 rounded-xl bg-xanh text-white font-bold text-sm shadow active:scale-95 transition">
+              Lưu thông tin
+            </button>
+          </div>
+
+          <!-- Cài đặt hoạt động & Up âm thanh báo cuốc -->
+          <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-100 space-y-3.5">
+            <h3 class="font-bold text-sm text-xanh-deep">Cài đặt nhận cuốc</h3>
+            <div class="flex items-center justify-between">
+              <span class="text-sm text-slate-700 font-medium">Khu vực hoạt động</span>
+              <select id="setting-city" onchange="updateSettings()" class="px-3 py-1.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-bold text-xanh-deep focus:outline-none">
+                <option value="HCM">TP. Hồ Chí Minh</option>
+                <option value="HN">Hà Nội</option>
+              </select>
+            </div>
+            <div class="flex items-center justify-between">
+              <span class="text-sm text-slate-700 font-medium">Dịch vụ mặc định</span>
+              <select id="setting-service" onchange="updateSettings()" class="px-3 py-1.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-bold text-xanh-deep focus:outline-none">
+                <option value="ALL">Tất cả dịch vụ</option>
+                <option value="Taxi">Xanh SM Taxi</option>
+                <option value="Bike">Xanh SM Bike</option>
+                <option value="Express">Xanh SM Express</option>
+              </select>
+            </div>
+            <div class="flex items-center justify-between">
+              <span class="text-sm text-slate-700 font-medium">Âm thanh chuông báo cuốc</span>
+              <button onclick="toggleSound()" id="setting-sound-btn" class="px-3 py-1.5 rounded-full text-xs font-bold bg-xanh text-white transition">Đang bật</button>
+            </div>
+
+            <!-- Khối tải / tự lưu âm thanh khi có cuốc xe -->
+            <div class="pt-3 border-t border-slate-100 space-y-2.5">
+              <div class="flex items-center justify-between gap-2">
+                <div>
+                  <p class="text-xs font-bold text-xanh-deep">Âm thanh tùy chỉnh khi có cuốc</p>
+                  <p class="text-[10px] text-slate-500">Tự lưu trên trình duyệt, lần sau không cần thêm lại</p>
+                </div>
+                <label for="audio-upload-input" class="cursor-pointer px-3 py-1.5 rounded-xl bg-xanh-light text-xanh-dark hover:bg-xanh/20 text-xs font-bold transition flex items-center gap-1.5 shrink-0">
+                  <i class="fa-solid fa-cloud-arrow-up"></i>
+                  <span>Tải âm thanh</span>
+                </label>
+                <input id="audio-upload-input" type="file" accept="audio/*,.mp3,.wav,.ogg,.m4a" class="hidden" onchange="handleCustomAudioUpload(event)" />
+              </div>
+
+              <div class="bg-slate-50 rounded-xl p-2.5 border border-slate-200/80 flex items-center justify-between gap-2">
+                <div class="min-w-0">
+                  <p id="custom-audio-name" class="text-xs font-semibold text-slate-700 truncate">Mặc định (Chuông hệ thống)</p>
+                  <p id="custom-audio-meta" class="text-[10px] text-slate-400">Chưa tải file âm thanh riêng</p>
+                </div>
+                <div class="flex items-center gap-1.5 shrink-0">
+                  <button type="button" onclick="previewNotificationSound()" title="Nghe thử" class="px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 text-xanh-deep hover:bg-xanh-light text-xs font-bold transition">
+                    <i class="fa-solid fa-play"></i>
+                  </button>
+                  <button type="button" id="btn-clear-audio" onclick="clearCustomAudio()" title="Xóa âm thanh đã lưu" class="hidden px-2.5 py-1.5 rounded-lg bg-rose-50 text-rose-600 hover:bg-rose-100 text-xs font-bold transition">
+                    <i class="fa-solid fa-trash"></i>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <button onclick="openResetModal()" class="w-full py-3 rounded-2xl bg-rose-50 text-rose-600 font-bold text-sm border border-rose-100 active:scale-95 transition flex items-center justify-center gap-2">
+            <i class="fa-solid fa-rotate-right"></i>
+            <span>Đặt lại dữ liệu ảo</span>
+          </button>
+        </div>
+      </section>
+    </div>
+
+    <!-- 3. Thanh điều hướng dưới cùng -->
+    <nav class="bg-white border-t border-slate-200 px-2 pt-2 pb-2.5 grid grid-cols-4 shrink-0 z-30 select-none">
+      <button onclick="switchTab('home')" id="nav-home" class="flex flex-col items-center gap-1 text-xanh font-bold">
+        <i class="fa-solid fa-map-location-dot text-lg"></i>
+        <span class="text-[10px]">Trang chủ</span>
+      </button>
+      <button onclick="switchTab('income')" id="nav-income" class="flex flex-col items-center gap-1 text-slate-400 font-medium">
+        <i class="fa-solid fa-chart-simple text-lg"></i>
+        <span class="text-[10px]">Thu nhập</span>
+      </button>
+      <button onclick="switchTab('history')" id="nav-history" class="flex flex-col items-center gap-1 text-slate-400 font-medium">
+        <i class="fa-solid fa-clock-rotate-left text-lg"></i>
+        <span class="text-[10px]">Lịch sử</span>
+      </button>
+      <button onclick="switchTab('account')" id="nav-account" class="flex flex-col items-center gap-1 text-slate-400 font-medium">
+        <i class="fa-solid fa-user text-lg"></i>
+        <span class="text-[10px]">Tài khoản</span>
+      </button>
+    </nav>
+
+    <!-- ================= MODAL: POPUP NỔ CUỐC XE ================= -->
+    <div id="ride-request-modal" class="hidden absolute inset-0 bg-black/60 backdrop-blur-sm z-40 flex items-end justify-center p-3">
+      <div class="w-full bg-white rounded-3xl p-4 shadow-2xl animate-slide-up">
+        <div class="flex items-center justify-between mb-3">
+          <div>
+            <span id="req-service-badge" class="inline-block bg-xanh text-white text-xs font-extrabold px-3 py-1 rounded-full">Xanh SM Taxi</span>
+            <p class="text-[11px] text-slate-500 mt-1 font-medium">Đơn mới gần bạn • <span id="req-payment-text">Tiền mặt</span></p>
+          </div>
+          <div class="relative w-14 h-14 flex items-center justify-center">
+            <svg class="w-14 h-14" viewBox="0 0 56 56">
+              <circle class="text-slate-200" stroke-width="5" stroke="currentColor" fill="transparent" r="24" cx="28" cy="28" />
+              <circle id="countdown-circle" class="text-xanh progress-ring__circle" stroke-width="5" stroke-linecap="round" stroke-dasharray="150.8" stroke-dashoffset="0" stroke="currentColor" fill="transparent" r="24" cx="28" cy="28" />
+            </svg>
+            <span id="req-countdown" class="absolute text-base font-extrabold text-xanh-deep">15</span>
+          </div>
+        </div>
+
+        <div class="bg-xanh-light rounded-2xl p-3 flex items-center justify-between mb-3">
+          <div>
+            <p class="text-[11px] text-slate-600 font-medium">Cước phí dự kiến</p>
+            <p class="text-2xl font-extrabold text-xanh-deep" id="req-price">85.000đ</p>
+          </div>
+          <div class="text-right text-xs space-y-0.5">
+            <div class="font-bold text-xanh-dark">Đón: <span id="req-pickup-dist">1.2 km</span></div>
+            <div class="font-semibold text-slate-600">Chuyến: <span id="req-trip-dist">5.4 km</span></div>
+          </div>
+        </div>
+
+        <div class="space-y-2.5 mb-4 px-1">
+          <div class="flex items-start gap-2.5">
+            <div class="w-6 h-6 rounded-full bg-xanh/15 text-xanh flex items-center justify-center shrink-0 mt-0.5">
+              <i class="fa-solid fa-circle-dot text-xs"></i>
+            </div>
+            <div>
+              <p class="text-[10px] font-bold text-slate-400 uppercase">Điểm đón</p>
+              <p class="text-sm font-bold text-slate-800 leading-snug" id="req-pickup-addr">Landmark 81, 720A Điện Biên Phủ, Bình Thạnh</p>
+            </div>
+          </div>
+          <div class="flex items-start gap-2.5">
+            <div class="w-6 h-6 rounded-full bg-rose-100 text-rose-500 flex items-center justify-center shrink-0 mt-0.5">
+              <i class="fa-solid fa-location-dot text-xs"></i>
+            </div>
+            <div>
+              <p class="text-[10px] font-bold text-slate-400 uppercase">Điểm trả</p>
+              <p class="text-sm font-bold text-slate-800 leading-snug" id="req-dropoff-addr">Chợ Bến Thành, Lê Lợi, Quận 1</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2.5">
+          <button onclick="rejectIncomingRide()" class="py-3.5 rounded-2xl bg-rose-50 hover:bg-rose-100 text-rose-600 font-bold text-sm active:scale-95 transition">
+            Từ chối
+          </button>
+          <button onclick="acceptIncomingRide()" class="col-span-2 py-3.5 rounded-2xl bg-xanh hover:bg-xanh-dark text-white font-extrabold text-base shadow-lg shadow-xanh/30 active:scale-95 transition flex items-center justify-center gap-2">
+            <i class="fa-solid fa-check"></i>
+            <span>Nhận cuốc</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ================= MODAL: HOÀN THÀNH & THU TIỀN ================= -->
+    <div id="complete-ride-modal" class="hidden absolute inset-0 bg-black/60 backdrop-blur-sm z-40 flex items-center justify-center p-4">
+      <div class="w-full bg-white rounded-3xl p-5 shadow-2xl animate-fade-in text-center">
+        <div class="w-16 h-16 rounded-full bg-emerald-100 text-emerald-500 flex items-center justify-center text-3xl mx-auto mb-3">
+          <i class="fa-solid fa-circle-check"></i>
+        </div>
+        <h3 class="text-lg font-extrabold text-xanh-deep">Hoàn thành chuyến đi!</h3>
+        <p class="text-xs text-slate-500 mt-0.5" id="comp-code">Mã chuyến: XSM-883920</p>
+
+        <div class="bg-slate-50 rounded-2xl p-3.5 my-4 text-left space-y-2 text-xs border border-slate-100">
+          <div class="flex justify-between">
+            <span class="text-slate-500">Tổng cước phí</span>
+            <span class="font-bold text-slate-800" id="comp-gross">85.000đ</span>
+          </div>
+          <div class="flex justify-between">
+            <span class="text-slate-500">Chiết khấu ứng dụng (20%)</span>
+            <span class="font-bold text-rose-500" id="comp-fee">-17.000đ</span>
+          </div>
+          <div class="flex justify-between pt-2 border-t border-slate-200 text-sm">
+            <span class="font-bold text-xanh-deep">Thực nhận của tài xế</span>
+            <span class="font-extrabold text-xanh-dark" id="comp-net">68.000đ</span>
+          </div>
+        </div>
+
+        <div class="bg-amber-50 rounded-2xl p-3 mb-4 border border-amber-100">
+          <p class="text-[11px] text-amber-800 font-semibold mb-1">Khách hàng đánh giá chuyến đi</p>
+          <div class="text-amber-400 text-lg flex items-center justify-center gap-1" id="comp-stars">
+            <i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i>
+          </div>
+        </div>
+
+        <button onclick="confirmCompleteAndCollect()" class="w-full py-3.5 rounded-2xl bg-xanh hover:bg-xanh-dark text-white font-extrabold text-sm shadow-lg shadow-xanh/30 active:scale-95 transition">
+          Xác nhận thu tiền & Hoàn tất
+        </button>
+      </div>
+    </div>
+
+    <!-- ================= MODAL: XÁC NHẬN ĐẶT LẠI DỮ LIỆU ================= -->
+    <div id="reset-modal" class="hidden absolute inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+      <div class="w-full bg-white rounded-3xl p-5 shadow-2xl animate-fade-in text-center">
+        <div class="w-12 h-12 rounded-full bg-rose-100 text-rose-500 flex items-center justify-center text-xl mx-auto mb-3">
+          <i class="fa-solid fa-triangle-exclamation"></i>
+        </div>
+        <h3 class="text-base font-extrabold text-xanh-deep">Đặt lại toàn bộ dữ liệu?</h3>
+        <p class="text-xs text-slate-500 mt-1 mb-4">Thu nhập, lịch sử chuyến đi, âm thanh đã lưu và cài đặt sẽ quay về mặc định.</p>
+        <div class="grid grid-cols-2 gap-2.5">
+          <button onclick="closeResetModal()" class="py-2.5 rounded-xl bg-slate-100 text-slate-700 font-bold text-sm">Hủy</button>
+          <button onclick="confirmResetData()" class="py-2.5 rounded-xl bg-rose-500 text-white font-bold text-sm">Đặt lại</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="hidden absolute top-14 left-1/2 -translate-x-1/2 bg-xanh-deep text-white text-xs font-semibold px-4 py-2.5 rounded-full shadow-xl z-50 flex items-center gap-2 whitespace-nowrap animate-fade-in">
+      <i id="toast-icon" class="fa-solid fa-circle-info text-xanh"></i>
+      <span id="toast-text">Thông báo</span>
+    </div>
+
+  </div>
+
+  <!-- ================= JAVASCRIPT LOGIC ================= -->
+  <script>
+    const PLACES = {
+      HCM: [
+        'Landmark 81, Bình Thạnh',
+        'Chợ Bến Thành, Quận 1',
+        'Sân bay Tân Sơn Nhất, Tân Bình',
+        'Phố đi bộ Nguyễn Huệ, Quận 1',
+        'Aeon Mall Tân Phú',
+        'Crescent Mall, Phú Mỹ Hưng, Quận 7',
+        'Đại học Bách Khoa, Quận 10',
+        'Giga Mall, Thủ Đức',
+        'Bitexco Financial Tower, Quận 1',
+        'Bến xe Miền Đông mới, TP. Thủ Đức'
+      ],
+      HN: [
+        'Hồ Hoàn Kiếm, Hoàn Kiếm',
+        'Vinhomes Times City, Hai Bà Trưng',
+        'Sân bay Nội Bài, Sóc Sơn',
+        'Keangnam Landmark 72, Nam Từ Liêm',
+        'Aeon Mall Long Biên',
+        'Văn Miếu - Quốc Tử Giám, Đống Đa',
+        'Royal City, Thanh Xuân',
+        'Hồ Tây - Phủ Tây Hồ, Tây Hồ',
+        'Bến xe Mỹ Đình, Nam Từ Liêm',
+        'Vincom Center Bà Triệu'
+      ]
+    };
+
+    const CUSTOMERS = ['Anh Minh', 'Chị Hương', 'Bạn Tuấn', 'Chị Lan', 'Anh Hùng', 'Cô Mai', 'Bạn Thảo', 'Anh Đức', 'Chị Vy', 'Bạn Khánh'];
+    const NOTES = ['Đón trước cổng chính nhé', 'Em mặc áo khoác trắng', 'Gọi em khi tới nơi', 'Vui lòng đi nhanh giúp mình', 'Không có ghi chú'];
+    const PAYMENTS = ['Tiền mặt', 'Thẻ liên kết', 'Ví điện tử ZaloPay', 'Ví Momo'];
+
+    const DEFAULT_STATE = {
+      driver: {
+        name: 'Nguyễn Văn An',
+        vehicleModel: 'VinFast VF e34',
+        vehiclePlate: '51K-888.99',
+        rating: 4.98,
+        acceptedCount: 48,
+        rejectedCount: 2,
+        cancelledCount: 1,
+        battery: 86,
+        rangeKm: 240,
+      },
+      settings: {
+        city: 'HCM',
+        service: 'ALL',
+        soundEnabled: true,
+        customAudioName: '',
+        customAudioSize: 0
+      },
+      wallet: {
+        cash: 325000,
+        credit: 500000
+      },
+      stats: {
+        todayIncome: 325000,
+        todayTrips: 5,
+        todayKm: 28.4,
+        onlineMinutes: 145,
+        weekIncome: 1850000,
+        monthIncome: 6420000,
+        daily7: [210, 320, 180, 410, 290, 115, 325]
+      },
+      history: [
+        {
+          id: 'XSM-90412',
+          time: 'Hôm nay, 08:45',
+          service: 'Xanh SM Taxi',
+          pickup: 'Landmark 81, Bình Thạnh',
+          dropoff: 'Chợ Bến Thành, Quận 1',
+          price: 85000,
+          net: 68000,
+          km: 5.4,
+          status: 'completed',
+          rating: 5,
+          payment: 'Ví điện tử ZaloPay'
+        },
+        {
+          id: 'XSM-90388',
+          time: 'Hôm nay, 07:30',
+          service: 'Xanh SM Bike',
+          pickup: 'Phố đi bộ Nguyễn Huệ, Quận 1',
+          dropoff: 'Đại học Bách Khoa, Quận 10',
+          price: 38000,
+          net: 30400,
+          km: 4.2,
+          status: 'completed',
+          rating: 5,
+          payment: 'Tiền mặt'
+        },
+        {
+          id: 'XSM-90315',
+          time: 'Hôm qua, 19:20',
+          service: 'Xanh SM Express',
+          pickup: 'Aeon Mall Tân Phú',
+          dropoff: 'Sân bay Tân Sơn Nhất, Tân Bình',
+          price: 62000,
+          net: 0,
+          km: 6.1,
+          status: 'cancelled',
+          rating: 0,
+          payment: 'Tiền mặt'
+        }
+      ]
+    };
+
+    let state = loadState();
+    let isOnline = false;
+    let currentTab = 'home';
+    let historyFilter = 'all';
+
+    let autoRideTimer = null;
+    let incomingRide = null;
+    let incomingCountdownTimer = null;
+    let incomingSeconds = 15;
+
+    let activeRide = null;
+    let activeStep = 0;
+    let tripMeterTimer = null;
+    let tripSeconds = 0;
+    let tripKm = 0;
+
+    // Audio state
+    let audioCtx = null;
+    let customAudioUrl = null;
+    let customAudioPlayer = null;
+    const AUDIO_DB_NAME = 'xanh_sm_audio_db';
+    const AUDIO_STORE_NAME = 'sounds';
+    const AUDIO_KEY = 'ride_alert_sound';
+
+    function loadState() {
+      try {
+        const saved = localStorage.getItem('xanh_sm_driver_sim_v1');
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          return {
+            ...DEFAULT_STATE,
+            ...parsed,
+            driver: { ...DEFAULT_STATE.driver, ...(parsed.driver || {}) },
+            settings: { ...DEFAULT_STATE.settings, ...(parsed.settings || {}) },
+            wallet: { ...DEFAULT_STATE.wallet, ...(parsed.wallet || {}) },
+            stats: { ...DEFAULT_STATE.stats, ...(parsed.stats || {}) }
+          };
+        }
+      } catch (e) {}
+      return JSON.parse(JSON.stringify(DEFAULT_STATE));
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem('xanh_sm_driver_sim_v1', JSON.stringify(state));
+      } catch (e) {}
+    }
+
+    function formatVND(num) {
+      return Math.round(num).toLocaleString('vi-VN') + 'đ';
+    }
+
+    function formatBytes(bytes) {
+      if (!bytes) return '0 KB';
+      if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+      return (bytes / (1024 * 1024)).toFixed(2) + ' MB';
+    }
+
+    // --- IndexedDB lưu file âm thanh vĩnh viễn ---
+    function openAudioDB() {
+      return new Promise((resolve, reject) => {
+        if (!('indexedDB' in window)) return reject(new Error('No IndexedDB'));
+        const req = indexedDB.open(AUDIO_DB_NAME, 1);
+        req.onupgradeneeded = (e) => {
+          const db = e.target.result;
+          if (!db.objectStoreNames.contains(AUDIO_STORE_NAME)) {
+            db.createObjectStore(AUDIO_STORE_NAME);
+          }
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    async function saveAudioBlobToDB(blob) {
+      const db = await openAudioDB();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(AUDIO_STORE_NAME, 'readwrite');
+        tx.objectStore(AUDIO_STORE_NAME).put(blob, AUDIO_KEY);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+    }
+
+    async function getAudioBlobFromDB() {
+      const db = await openAudioDB();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(AUDIO_STORE_NAME, 'readonly');
+        const req = tx.objectStore(AUDIO_STORE_NAME).get(AUDIO_KEY);
+        req.onsuccess = () => resolve(req.result || null);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    async function deleteAudioBlobFromDB() {
+      const db = await openAudioDB();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(AUDIO_STORE_NAME, 'readwrite');
+        tx.objectStore(AUDIO_STORE_NAME).delete(AUDIO_KEY);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+    }
+
+    function setCustomAudioPlayerFromBlob(blob) {
+      if (customAudioUrl) URL.revokeObjectURL(customAudioUrl);
+      if (!blob) {
+        customAudioUrl = null;
+        customAudioPlayer = null;
+        return;
+      }
+      customAudioUrl = URL.createObjectURL(blob);
+      customAudioPlayer = new Audio(customAudioUrl);
+      customAudioPlayer.preload = 'auto';
+    }
+
+    async function restoreSavedAudio() {
+      try {
+        const blob = await getAudioBlobFromDB();
+        if (blob) {
+          setCustomAudioPlayerFromBlob(blob);
+          if (!state.settings.customAudioName) {
+            state.settings.customAudioName = 'Âm thanh đã lưu';
+            state.settings.customAudioSize = blob.size;
+            saveState();
+          }
+        }
+      } catch (e) {}
+      renderAudioStatusUI();
+    }
+
+    function renderAudioStatusUI() {
+      const nameEl = document.getElementById('custom-audio-name');
+      const metaEl = document.getElementById('custom-audio-meta');
+      const clearBtn = document.getElementById('btn-clear-audio');
+      if (!nameEl || !metaEl || !clearBtn) return;
+
+      if (state.settings.customAudioName && customAudioPlayer) {
+        nameEl.textContent = state.settings.customAudioName;
+        metaEl.textContent = `${formatBytes(state.settings.customAudioSize)} • Đã tự lưu`;
+        clearBtn.classList.remove('hidden');
+      } else {
+        nameEl.textContent = 'Mặc định (Chuông hệ thống)';
+        metaEl.textContent = 'Chưa tải file âm thanh riêng';
+        clearBtn.classList.add('hidden');
+      }
+    }
+
+    async function handleCustomAudioUpload(event) {
+      const file = event.target.files && event.target.files[0];
+      event.target.value = '';
+      if (!file) return;
+
+      if (!file.type.startsWith('audio/') && !/\.(mp3|wav|ogg|m4a|aac|webm)$/i.test(file.name)) {
+        showToast('Vui lòng chọn file âm thanh hợp lệ!', 'error');
+        return;
+      }
+
+      try {
+        await saveAudioBlobToDB(file);
+        setCustomAudioPlayerFromBlob(file);
+        state.settings.customAudioName = file.name;
+        state.settings.customAudioSize = file.size;
+        state.settings.soundEnabled = true;
+        saveState();
+        renderAll();
+        showToast('Đã lưu âm thanh! Lần sau không cần thêm lại.', 'success');
+        previewNotificationSound();
+      } catch (e) {
+        showToast('Không thể lưu file âm thanh trên trình duyệt này.', 'error');
+      }
+    }
+
+    async function clearCustomAudio() {
+      try {
+        await deleteAudioBlobFromDB();
+      } catch (e) {}
+      setCustomAudioPlayerFromBlob(null);
+      state.settings.customAudioName = '';
+      state.settings.customAudioSize = 0;
+      saveState();
+      renderAudioStatusUI();
+      showToast('Đã xóa âm thanh tùy chỉnh, dùng chuông mặc định.', 'info');
+    }
+
+    function playDefaultBeep() {
+      try {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        const now = audioCtx.currentTime;
+        const freqs = [880, 1174.66, 1318.51];
+        freqs.forEach((f, idx) => {
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(f, now + idx * 0.14);
+          gain.gain.setValueAtTime(0.001, now + idx * 0.14);
+          gain.gain.exponentialRampToValueAtTime(0.22, now + idx * 0.14 + 0.03);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.14 + 0.35);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(now + idx * 0.14);
+          osc.stop(now + idx * 0.14 + 0.38);
+        });
+      } catch (e) {}
+    }
+
+    function playNotificationSound(forcePreview = false) {
+      if (!forcePreview && !state.settings.soundEnabled) return;
+      if (customAudioPlayer) {
+        try {
+          customAudioPlayer.pause();
+          customAudioPlayer.currentTime = 0;
+          const p = customAudioPlayer.play();
+          if (p && typeof p.catch === 'function') {
+            p.catch(() => playDefaultBeep());
+          }
+          return;
+        } catch (e) {
+          playDefaultBeep();
+          return;
+        }
+      }
+      playDefaultBeep();
+    }
+
+    function previewNotificationSound() {
+      playNotificationSound(true);
+    }
+
+    function playSuccessSound() {
+      if (!state.settings.soundEnabled) return;
+      try {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        const now = audioCtx.currentTime;
+        [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(f, now + i * 0.09);
+          gain.gain.setValueAtTime(0.15, now + i * 0.09);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.09 + 0.25);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(now + i * 0.09);
+          osc.stop(now + i * 0.09 + 0.28);
+        });
+      } catch (e) {}
+    }
+
+    let toastTimer = null;
+    function showToast(msg, type = 'info') {
+      const el = document.getElementById('toast');
+      const icon = document.getElementById('toast-icon');
+      document.getElementById('toast-text').textContent = msg;
+      icon.className = type === 'success'
+        ? 'fa-solid fa-circle-check text-emerald-400'
+        : type === 'error'
+          ? 'fa-solid fa-circle-xmark text-rose-400'
+          : 'fa-solid fa-circle-info text-xanh';
+      el.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.add('hidden'), 2600);
+    }
+
+    function switchTab(tab) {
+      currentTab = tab;
+      ['home', 'income', 'history', 'account'].forEach(t => {
+        document.getElementById('tab-' + t).classList.toggle('hidden', t !== tab);
+        const nav = document.getElementById('nav-' + t);
+        if (t === tab) {
+          nav.classList.add('text-xanh', 'font-bold');
+          nav.classList.remove('text-slate-400', 'font-medium');
+        } else {
+          nav.classList.remove('text-xanh', 'font-bold');
+          nav.classList.add('text-slate-400', 'font-medium');
+        }
+      });
+      if (tab === 'home') resizeCanvas();
+      if (tab === 'income') renderIncomeTab();
+      if (tab === 'history') renderHistoryTab();
+      if (tab === 'account') renderAccountTab();
+    }
+
+    function renderAll() {
+      const initials = (state.driver.name.trim().split(' ').pop() || 'X')[0].toUpperCase();
+      document.getElementById('header-avatar').textContent = initials;
+      document.getElementById('profile-avatar').textContent = initials;
+      document.getElementById('header-driver-name').textContent = state.driver.name;
+      document.getElementById('profile-name').textContent = state.driver.name;
+      document.getElementById('header-vehicle').textContent = `${state.driver.vehicleModel.replace('VinFast ', '')} • ${state.driver.vehiclePlate}`;
+      document.getElementById('profile-vehicle-text').textContent = `${state.driver.vehicleModel} • ${state.driver.vehiclePlate}`;
+      document.getElementById('header-rating').textContent = state.driver.rating.toFixed(2);
+      document.getElementById('stat-rating').textContent = state.driver.rating.toFixed(2);
+      document.getElementById('header-ev-battery').textContent = `${state.driver.battery}% • ${state.driver.rangeKm}km`;
+      document.getElementById('header-today-income').textContent = formatVND(state.stats.todayIncome);
+
+      const totalOffers = state.driver.acceptedCount + state.driver.rejectedCount;
+      const acceptRate = totalOffers > 0 ? Math.round((state.driver.acceptedCount / totalOffers) * 100) : 100;
+      const cancelRate = state.driver.acceptedCount > 0 ? Math.round((state.driver.cancelledCount / state.driver.acceptedCount) * 100) : 0;
+
+      document.getElementById('header-accept-rate').textContent = acceptRate + '%';
+      document.getElementById('stat-accept').textContent = acceptRate + '%';
+      document.getElementById('stat-cancel').textContent = cancelRate + '%';
+
+      document.getElementById('map-city-label').textContent = state.settings.city === 'HCM' ? 'TP. Hồ Chí Minh' : 'Hà Nội';
+      document.getElementById('sound-icon').className = state.settings.soundEnabled
+        ? 'fa-solid fa-volume-high text-xanh text-sm'
+        : 'fa-solid fa-volume-xmark text-slate-400 text-sm';
+
+      renderIncomeTab();
+      renderHistoryTab();
+      renderAccountTab();
+    }
+
+    function renderIncomeTab() {
+      document.getElementById('income-today-total').textContent = formatVND(state.stats.todayIncome);
+      document.getElementById('income-today-trips').textContent = state.stats.todayTrips;
+      document.getElementById('income-today-km').textContent = state.stats.todayKm.toFixed(1) + ' km';
+      const hrs = Math.floor(state.stats.onlineMinutes / 60);
+      const mins = state.stats.onlineMinutes % 60;
+      document.getElementById('income-today-time').textContent = hrs > 0 ? `${hrs}g${mins}p` : `${mins}p`;
+
+      document.getElementById('income-week-total').textContent = formatVND(state.stats.weekIncome);
+      document.getElementById('income-month-total').textContent = formatVND(state.stats.monthIncome);
+      document.getElementById('wallet-cash').textContent = formatVND(state.wallet.cash);
+      document.getElementById('wallet-credit').textContent = formatVND(state.wallet.credit);
+
+      const labels = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
+      const maxVal = Math.max(...state.stats.daily7, 100);
+      const chartEl = document.getElementById('income-chart');
+      chartEl.innerHTML = state.stats.daily7.map((val, idx) => {
+        const h = Math.max(12, Math.round((val / maxVal) * 100));
+        const isToday = idx === 6;
+        return `
+          <div class="flex-1 flex flex-col items-center gap-1 h-full justify-end">
+            <span class="text-[9px] font-bold ${isToday ? 'text-xanh-dark' : 'text-slate-400'}">${val}k</span>
+            <div class="w-full rounded-t-lg transition-all duration-500 ${isToday ? 'bg-xanh shadow-md shadow-xanh/30' : 'bg-xanh/25'}" style="height:${h}%"></div>
+            <span class="text-[10px] font-bold ${isToday ? 'text-xanh-deep' : 'text-slate-500'}">${labels[idx]}</span>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function setHistoryFilter(f) {
+      historyFilter = f;
+      ['all', 'completed', 'cancelled'].forEach(k => {
+        const btn = document.getElementById('filter-' + k);
+        if (k === f) {
+          btn.className = 'px-4 py-1.5 rounded-full text-xs font-bold bg-xanh text-white transition';
+        } else {
+          btn.className = 'px-4 py-1.5 rounded-full text-xs font-bold bg-white/15 text-teal-100 transition';
+        }
+      });
+      renderHistoryTab();
+    }
+
+    function renderHistoryTab() {
+      const container = document.getElementById('history-list');
+      const items = state.history.filter(item => historyFilter === 'all' || item.status === historyFilter);
+      if (items.length === 0) {
+        container.innerHTML = `<div class="text-center py-12 text-slate-400 text-sm"><i class="fa-solid fa-route text-3xl mb-2 block opacity-40"></i>Chưa có chuyến đi nào.</div>`;
+        return;
+      }
+      container.innerHTML = items.map(item => `
+        <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-100">
+          <div class="flex items-center justify-between mb-2">
+            <div class="flex items-center gap-2">
+              <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-xanh-light text-xanh-dark">${item.service}</span>
+              <span class="text-[10px] text-slate-400 font-medium">${item.id}</span>
+            </div>
+            <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${item.status === 'completed' ? 'bg-emerald-50 text-emerald-600' : 'bg-rose-50 text-rose-600'}">
+              ${item.status === 'completed' ? 'Hoàn thành' : 'Đã hủy'}
+            </span>
+          </div>
+          <div class="space-y-1 text-xs mb-2.5">
+            <div class="flex items-center gap-2 text-slate-700">
+              <i class="fa-solid fa-circle-dot text-xanh text-[10px]"></i>
+              <span class="truncate font-medium">${item.pickup}</span>
+            </div>
+            <div class="flex items-center gap-2 text-slate-700">
+              <i class="fa-solid fa-location-dot text-rose-500 text-[10px]"></i>
+              <span class="truncate font-medium">${item.dropoff}</span>
+            </div>
+          </div>
+          <div class="flex items-center justify-between pt-2 border-t border-slate-100 text-xs">
+            <span class="text-slate-400 text-[11px]">${item.time} • ${item.km} km</span>
+            <div class="flex items-center gap-2">
+              ${item.rating > 0 ? `<span class="text-amber-400 text-[11px] font-bold"><i class="fa-solid fa-star"></i> ${item.rating}</span>` : ''}
+              <span class="font-extrabold text-xanh-deep">${formatVND(item.price)}</span>
+            </div>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function renderAccountTab() {
+      document.getElementById('input-driver-name').value = state.driver.name;
+      document.getElementById('input-vehicle-model').value = state.driver.vehicleModel;
+      document.getElementById('input-vehicle-plate').value = state.driver.vehiclePlate;
+      document.getElementById('setting-city').value = state.settings.city;
+      document.getElementById('setting-service').value = state.settings.service;
+      const soundBtn = document.getElementById('setting-sound-btn');
+      soundBtn.textContent = state.settings.soundEnabled ? 'Đang bật' : 'Đã tắt';
+      soundBtn.className = state.settings.soundEnabled
+        ? 'px-3 py-1.5 rounded-full text-xs font-bold bg-xanh text-white transition'
+        : 'px-3 py-1.5 rounded-full text-xs font-bold bg-slate-200 text-slate-600 transition';
+      renderAudioStatusUI();
+    }
+
+    function toggleOnlineStatus() {
+      if (activeRide) {
+        showToast('Vui lòng hoàn thành chuyến hiện tại trước!', 'error');
+        return;
+      }
+      isOnline = !isOnline;
+      const btn = document.getElementById('btn-toggle-online');
+      const dot = document.getElementById('header-online-dot');
+      const waiting = document.getElementById('waiting-banner');
+
+      if (isOnline) {
+        btn.className = 'px-5 py-3 rounded-xl font-bold text-sm text-white bg-rose-500 hover:bg-rose-600 shadow-lg shadow-rose-500/30 transition active:scale-95 flex items-center gap-2 shrink-0';
+        document.getElementById('btn-toggle-text').textContent = 'Tắt hoạt động';
+        document.getElementById('status-subtitle').textContent = 'Trực tuyến • Đang nhận cuốc';
+        document.getElementById('status-title').textContent = 'Sẵn sàng đón khách Xanh SM';
+        dot.className = 'absolute bottom-0 right-0 w-3.5 h-3.5 rounded-full bg-emerald-400 border-2 border-xanh-deep animate-pulse';
+        waiting.classList.remove('hidden');
+        showToast('Đã bật hoạt động! Đang chờ cuốc...', 'success');
+        scheduleNextRide();
+      } else {
+        btn.className = 'px-5 py-3 rounded-xl font-bold text-sm text-white bg-xanh hover:bg-xanh-dark shadow-lg shadow-xanh/30 transition active:scale-95 flex items-center gap-2 shrink-0';
+        document.getElementById('btn-toggle-text').textContent = 'Bật hoạt động';
+        document.getElementById('status-subtitle').textContent = 'Bạn đang ngoại tuyến';
+        document.getElementById('status-title').textContent = 'Bật để nhận cuốc Xanh SM';
+        dot.className = 'absolute bottom-0 right-0 w-3.5 h-3.5 rounded-full bg-slate-400 border-2 border-xanh-deep';
+        waiting.classList.add('hidden');
+        clearTimeout(autoRideTimer);
+        showToast('Bạn đã chuyển sang Ngoại tuyến', 'info');
+      }
+    }
+
+    function scheduleNextRide() {
+      clearTimeout(autoRideTimer);
+      if (!isOnline || activeRide || incomingRide) return;
+      const delay = 4000 + Math.random() * 4000;
+      autoRideTimer = setTimeout(() => {
+        if (isOnline && !activeRide && !incomingRide) triggerFakeRide();
+      }, delay);
+    }
+
+    function generateFakeRide() {
+      const cityPlaces = PLACES[state.settings.city];
+      const pIdx = Math.floor(Math.random() * cityPlaces.length);
+      let dIdx = Math.floor(Math.random() * cityPlaces.length);
+      while (dIdx === pIdx) dIdx = Math.floor(Math.random() * cityPlaces.length);
+
+      let svc = state.settings.service;
+      if (svc === 'ALL') {
+        const list = ['Taxi', 'Bike', 'Express'];
+        svc = list[Math.floor(Math.random() * list.length)];
+      }
+      const serviceName = svc === 'Taxi' ? 'Xanh SM Taxi' : svc === 'Bike' ? 'Xanh SM Bike' : 'Xanh SM Express';
+      const pickupDist = +(0.5 + Math.random() * 2.2).toFixed(1);
+      const tripDist = +(2.5 + Math.random() * 11.5).toFixed(1);
+      const ratePerKm = svc === 'Taxi' ? 14500 : svc === 'Bike' ? 6200 : 7500;
+      const baseFare = svc === 'Taxi' ? 20000 : 12000;
+      const price = Math.round((baseFare + tripDist * ratePerKm) / 1000) * 1000;
+
+      return {
+        id: 'XSM-' + Math.floor(10000 + Math.random() * 89999),
+        service: serviceName,
+        pickup: cityPlaces[pIdx],
+        dropoff: cityPlaces[dIdx],
+        pickupDist,
+        tripDist,
+        price,
+        payment: PAYMENTS[Math.floor(Math.random() * PAYMENTS.length)],
+        customer: CUSTOMERS[Math.floor(Math.random() * CUSTOMERS.length)],
+        note: NOTES[Math.floor(Math.random() * NOTES.length)]
+      };
+    }
+
+    function triggerFakeRide() {
+      if (activeRide) {
+        showToast('Bạn đang trong một chuyến đi rồi!', 'error');
+        return;
+      }
+      if (incomingRide) return;
+      if (currentTab !== 'home') switchTab('home');
+
+      incomingRide = generateFakeRide();
+      document.getElementById('req-service-badge').textContent = incomingRide.service;
+      document.getElementById('req-payment-text').textContent = incomingRide.payment;
+      document.getElementById('req-price').textContent = formatVND(incomingRide.price);
+      document.getElementById('req-pickup-dist').textContent = incomingRide.pickupDist + ' km';
+      document.getElementById('req-trip-dist').textContent = incomingRide.tripDist + ' km';
+      document.getElementById('req-pickup-addr').textContent = incomingRide.pickup;
+      document.getElementById('req-dropoff-addr').textContent = incomingRide.dropoff;
+
+      document.getElementById('ride-request-modal').classList.remove('hidden');
+      playNotificationSound();
+
+      incomingSeconds = 15;
+      updateCountdownUI();
+      clearInterval(incomingCountdownTimer);
+      incomingCountdownTimer = setInterval(() => {
+        incomingSeconds--;
+        updateCountdownUI();
+        if (incomingSeconds <= 0) {
+          rejectIncomingRide();
+        }
+      }, 1000);
+    }
+
+    function updateCountdownUI() {
+      document.getElementById('req-countdown').textContent = incomingSeconds;
+      const circle = document.getElementById('countdown-circle');
+      const circumference = 150.8;
+      const offset = circumference - (incomingSeconds / 15) * circumference;
+      circle.style.strokeDashoffset = offset;
+      circle.classList.toggle('text-rose-500', incomingSeconds <= 5);
+      circle.classList.toggle('text-xanh', incomingSeconds > 5);
+    }
+
+    function rejectIncomingRide() {
+      clearInterval(incomingCountdownTimer);
+      document.getElementById('ride-request-modal').classList.add('hidden');
+      if (incomingRide) {
+        state.driver.rejectedCount++;
+        saveState();
+        renderAll();
+        incomingRide = null;
+        showToast('Đã từ chối cuốc xe', 'info');
+      }
+      scheduleNextRide();
+    }
+
+    function acceptIncomingRide() {
+      clearInterval(incomingCountdownTimer);
+      document.getElementById('ride-request-modal').classList.add('hidden');
+      if (!incomingRide) return;
+
+      activeRide = incomingRide;
+      incomingRide = null;
+      activeStep = 1;
+      state.driver.acceptedCount++;
+      saveState();
+      renderAll();
+
+      if (!isOnline) {
+        isOnline = true;
+        document.getElementById('header-online-dot').className = 'absolute bottom-0 right-0 w-3.5 h-3.5 rounded-full bg-emerald-400 border-2 border-xanh-deep animate-pulse';
+      }
+
+      document.getElementById('online-control-panel').classList.add('hidden');
+      document.getElementById('waiting-banner').classList.add('hidden');
+      document.getElementById('active-ride-panel').classList.remove('hidden');
+
+      document.getElementById('ride-service-badge').textContent = activeRide.service;
+      document.getElementById('active-ride-price').textContent = formatVND(activeRide.price);
+      document.getElementById('active-ride-payment').textContent = activeRide.payment;
+      document.getElementById('active-customer-avatar').textContent = activeRide.customer.split(' ').pop()[0];
+      document.getElementById('active-customer-name').textContent = activeRide.customer;
+      document.getElementById('active-customer-note').textContent = activeRide.note;
+      document.getElementById('active-pickup-addr').textContent = activeRide.pickup;
+      document.getElementById('active-dropoff-addr').textContent = activeRide.dropoff;
+
+      updateActiveStepUI();
+      showToast('Đã nhận cuốc! Hãy di chuyển đến điểm đón.', 'success');
+    }
+
+    function updateActiveStepUI() {
+      const badge = document.getElementById('ride-step-badge');
+      const btnText = document.getElementById('btn-ride-action-text');
+      const btn = document.getElementById('btn-ride-action');
+      const meter = document.getElementById('trip-meter');
+      const cancelBtn = document.getElementById('btn-cancel-active-ride');
+
+      if (activeStep === 1) {
+        badge.textContent = 'Bước 1/3 • Đang đến điểm đón';
+        btnText.textContent = 'Đã đến điểm đón';
+        btn.className = 'flex-1 py-3.5 rounded-xl bg-xanh hover:bg-xanh-dark text-white font-bold text-sm shadow-lg shadow-xanh/30 active:scale-95 transition flex items-center justify-center gap-2';
+        meter.classList.add('hidden');
+        cancelBtn.classList.remove('hidden');
+      } else if (activeStep === 2) {
+        badge.textContent = 'Bước 2/3 • Đã đến điểm đón';
+        btnText.textContent = 'Đón khách / Bắt đầu chuyến';
+        btn.className = 'flex-1 py-3.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold text-sm shadow-lg shadow-amber-500/30 active:scale-95 transition flex items-center justify-center gap-2';
+        meter.classList.add('hidden');
+        cancelBtn.classList.remove('hidden');
+      } else if (activeStep === 3) {
+        badge.textContent = 'Bước 3/3 • Đang trong chuyến đi';
+        btnText.textContent = 'Hoàn thành chuyến đi';
+        btn.className = 'flex-1 py-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow-lg shadow-emerald-600/30 active:scale-95 transition flex items-center justify-center gap-2';
+        meter.classList.remove('hidden');
+        cancelBtn.classList.add('hidden');
+        startTripMeter();
+      }
+    }
+
+    function advanceRideStep() {
+      if (!activeRide) return;
+      if (activeStep === 1) {
+        activeStep = 2;
+        updateActiveStepUI();
+        showToast('Đã báo cho khách bạn tới điểm đón!', 'info');
+      } else if (activeStep === 2) {
+        activeStep = 3;
+        updateActiveStepUI();
+        showToast('Chuyến đi bắt đầu! Lái xe an toàn nhé.', 'success');
+      } else if (activeStep === 3) {
+        stopTripMeter();
+        openCompleteModal();
+      }
+    }
+
+    function startTripMeter() {
+      tripSeconds = 0;
+      tripKm = 0;
+      clearInterval(tripMeterTimer);
+      document.getElementById('meter-distance').textContent = '0.0 km';
+      document.getElementById('meter-time').textContent = '00:00';
+      tripMeterTimer = setInterval(() => {
+        tripSeconds++;
+        tripKm = Math.min(activeRide.tripDist, +(tripKm + 0.18).toFixed(1));
+        const m = String(Math.floor(tripSeconds / 60)).padStart(2, '0');
+        const s = String(tripSeconds % 60).padStart(2, '0');
+        document.getElementById('meter-time').textContent = `${m}:${s}`;
+        document.getElementById('meter-distance').textContent = `${tripKm.toFixed(1)} km`;
+      }, 1000);
+    }
+
+    function stopTripMeter() {
+      clearInterval(tripMeterTimer);
+    }
+
+    function cancelActiveRide() {
+      if (!activeRide) return;
+      stopTripMeter();
+      state.driver.cancelledCount++;
+      state.history.unshift({
+        id: activeRide.id,
+        time: 'Hôm nay, ' + getCurrentTimeStr(),
+        service: activeRide.service,
+        pickup: activeRide.pickup,
+        dropoff: activeRide.dropoff,
+        price: activeRide.price,
+        net: 0,
+        km: activeRide.tripDist,
+        status: 'cancelled',
+        rating: 0,
+        payment: activeRide.payment
+      });
+      activeRide = null;
+      activeStep = 0;
+      document.getElementById('active-ride-panel').classList.add('hidden');
+      document.getElementById('online-control-panel').classList.remove('hidden');
+      if (isOnline) document.getElementById('waiting-banner').classList.remove('hidden');
+      saveState();
+      renderAll();
+      showToast('Đã hủy chuyến đi', 'error');
+      scheduleNextRide();
+    }
+
+    function openCompleteModal() {
+      const fee = Math.round(activeRide.price * 0.2);
+      const net = activeRide.price - fee;
+      document.getElementById('comp-code').textContent = 'Mã chuyến: ' + activeRide.id;
+      document.getElementById('comp-gross').textContent = formatVND(activeRide.price);
+      document.getElementById('comp-fee').textContent = '-' + formatVND(fee);
+      document.getElementById('comp-net').textContent = formatVND(net);
+      document.getElementById('complete-ride-modal').classList.remove('hidden');
+      playSuccessSound();
+    }
+
+    function confirmCompleteAndCollect() {
+      document.getElementById('complete-ride-modal').classList.add('hidden');
+      if (!activeRide) return;
+      const fee = Math.round(activeRide.price * 0.2);
+      const net = activeRide.price - fee;
+
+      state.stats.todayIncome += net;
+      state.stats.weekIncome += net;
+      state.stats.monthIncome += net;
+      state.stats.todayTrips++;
+      state.stats.todayKm = +(state.stats.todayKm + activeRide.tripDist).toFixed(1);
+      state.stats.onlineMinutes += Math.max(5, Math.round(activeRide.tripDist * 2.5));
+      state.stats.daily7[6] = Math.round(state.stats.todayIncome / 1000);
+      state.wallet.cash += net;
+
+      state.driver.battery = Math.max(12, state.driver.battery - Math.max(1, Math.round(activeRide.tripDist * 0.35)));
+      state.driver.rangeKm = Math.round(state.driver.battery * 2.8);
+
+      state.history.unshift({
+        id: activeRide.id,
+        time: 'Hôm nay, ' + getCurrentTimeStr(),
+        service: activeRide.service,
+        pickup: activeRide.pickup,
+        dropoff: activeRide.dropoff,
+        price: activeRide.price,
+        net: net,
+        km: activeRide.tripDist,
+        status: 'completed',
+        rating: 5,
+        payment: activeRide.payment
+      });
+
+      activeRide = null;
+      activeStep = 0;
+      document.getElementById('active-ride-panel').classList.add('hidden');
+      document.getElementById('online-control-panel').classList.remove('hidden');
+      if (isOnline) document.getElementById('waiting-banner').classList.remove('hidden');
+      saveState();
+      renderAll();
+      showToast(`Đã cộng ${formatVND(net)} vào Ví tiền mặt!`, 'success');
+      scheduleNextRide();
+    }
+
+    function saveDriverProfile() {
+      const name = document.getElementById('input-driver-name').value.trim();
+      const plate = document.getElementById('input-vehicle-plate').value.trim();
+      const model = document.getElementById('input-vehicle-model').value;
+      if (!name || !plate) {
+        showToast('Vui lòng nhập đầy đủ họ tên và biển số xe!', 'error');
+        return;
+      }
+      state.driver.name = name;
+      state.driver.vehicleModel = model;
+      state.driver.vehiclePlate = plate;
+      saveState();
+      renderAll();
+      showToast('Đã lưu thông tin tài xế!', 'success');
+    }
+
+    function updateSettings() {
+      state.settings.city = document.getElementById('setting-city').value;
+      state.settings.service = document.getElementById('setting-service').value;
+      saveState();
+      renderAll();
+      showToast('Đã cập nhật cài đặt hoạt động', 'success');
+    }
+
+    function toggleSound() {
+      state.settings.soundEnabled = !state.settings.soundEnabled;
+      saveState();
+      renderAll();
+      showToast(state.settings.soundEnabled ? 'Đã bật âm thanh chuông báo' : 'Đã tắt âm thanh chuông báo', 'info');
+    }
+
+    function withdrawCash() {
+      if (state.wallet.cash <= 0) {
+        showToast('Số dư ví tiền mặt hiện bằng 0đ', 'error');
+        return;
+      }
+      const amt = state.wallet.cash;
+      state.wallet.cash = 0;
+      saveState();
+      renderIncomeTab();
+      showToast(`Rút tiền giả lập thành công ${formatVND(amt)}!`, 'success');
+    }
+
+    function topUpCredit() {
+      state.wallet.credit += 100000;
+      saveState();
+      renderIncomeTab();
+    }
+
+    function openResetModal() { document.getElementById('reset-modal').classList.remove('hidden'); }
+    function closeResetModal() { document.getElementById('reset-modal').classList.add('hidden'); }
+    async function confirmResetData() {
+      localStorage.removeItem('xanh_sm_driver_sim_v1');
+      try { await deleteAudioBlobFromDB(); } catch (e) {}
+      setCustomAudioPlayerFromBlob(null);
+      state = JSON.parse(JSON.stringify(DEFAULT_STATE));
+      closeResetModal();
+      renderAll();
+      showToast('Đã đặt lại dữ liệu ảo về mặc định!', 'success');
+    }
+
+    function getCurrentTimeStr() {
+      const now = new Date();
+      return String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+    }
+    function updateStatusClock() {
+      document.getElementById('status-time').textContent = getCurrentTimeStr();
+    }
+    setInterval(updateStatusClock, 10000);
+    updateStatusClock();
+
+    const canvas = document.getElementById('mapCanvas');
+    const ctx = canvas.getContext('2d');
+    let mapOffset = 0;
+    let radarRadius = 0;
+
+    function resizeCanvas() {
+      const container = document.getElementById('map-container');
+      if (!container) return;
+      canvas.width = container.clientWidth * window.devicePixelRatio;
+      canvas.height = container.clientHeight * window.devicePixelRatio;
+      ctx.setTransform(window.devicePixelRatio, 0, 0, window.devicePixelRatio, 0, 0);
+    }
+
+    function drawMapLoop() {
+      const w = canvas.width / window.devicePixelRatio;
+      const h = canvas.height / window.devicePixelRatio;
+      if (w === 0 || h === 0) {
+        requestAnimationFrame(drawMapLoop);
+        return;
+      }
+
+      if (activeStep === 3) {
+        mapOffset = (mapOffset + 1.4) % 80;
+      } else if (activeStep === 1) {
+        mapOffset = (mapOffset + 0.6) % 80;
+      }
+
+      ctx.fillStyle = '#EBF3F4';
+      ctx.fillRect(0, 0, w, h);
+
+      ctx.fillStyle = '#CDEBD8';
+      ctx.beginPath();
+      ctx.roundRect(w * 0.08, (h * 0.12 + mapOffset * 0.5) % (h + 60) - 30, 95, 70, 18);
+      ctx.roundRect(w * 0.62, (h * 0.55 + mapOffset * 0.5) % (h + 60) - 30, 110, 80, 22);
+      ctx.fill();
+
+      ctx.strokeStyle = '#B8E0EC';
+      ctx.lineWidth = 34;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(-20, h * 0.35 + mapOffset * 0.3);
+      ctx.bezierCurveTo(w * 0.3, h * 0.25, w * 0.7, h * 0.55, w + 20, h * 0.42 + mapOffset * 0.3);
+      ctx.stroke();
+
+      ctx.strokeStyle = '#FFFFFF';
+      ctx.lineWidth = 8;
+      for (let x = -40; x < w + 40; x += 80) {
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, h);
+        ctx.stroke();
+      }
+      for (let y = -80 + mapOffset; y < h + 80; y += 80) {
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(w, y);
+        ctx.stroke();
+      }
+
+      ctx.strokeStyle = '#FCDFA6';
+      ctx.lineWidth = 10;
+      ctx.beginPath();
+      ctx.moveTo(w * 0.5, 0);
+      ctx.lineTo(w * 0.5, h);
+      ctx.stroke();
+
+      ctx.fillStyle = '#6B858B';
+      ctx.font = '600 10px Inter, sans-serif';
+      const streets = state.settings.city === 'HCM'
+        ? ['Đ. Nguyễn Huệ', 'Đ. Lê Lợi', 'Đ. Điện Biên Phủ', 'Đ. Hai Bà Trưng']
+        : ['Đ. Trần Duy Hưng', 'Đ. Nguyễn Trãi', 'P. Hai Bà Trưng', 'Đ. Láng'];
+      ctx.fillText(streets[0], 14, (74 + mapOffset) % h);
+      ctx.fillText(streets[1], w * 0.58, (154 + mapOffset) % h);
+      ctx.fillText(streets[2], 14, (234 + mapOffset) % h);
+
+      const cx = w / 2;
+      const cy = activeRide ? h * 0.36 : h * 0.46;
+
+      if (activeRide) {
+        ctx.strokeStyle = '#00B5AD';
+        ctx.lineWidth = 5;
+        ctx.setLineDash([8, 6]);
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.lineTo(cx, cy - 90);
+        ctx.lineTo(cx + 75, cy - 120);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        ctx.fillStyle = activeStep === 3 ? '#EF4444' : '#00B5AD';
+        ctx.beginPath();
+        ctx.arc(cx + 75, cy - 120, 8, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#FFFFFF';
+        ctx.lineWidth = 2.5;
+        ctx.stroke();
+      }
+
+      if (isOnline && !activeRide) {
+        radarRadius = (radarRadius + 0.9) % 85;
+        const alpha = 1 - radarRadius / 85;
+        ctx.fillStyle = `rgba(0, 181, 173, ${alpha * 0.25})`;
+        ctx.beginPath();
+        ctx.arc(cx, cy, 18 + radarRadius, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      ctx.fillStyle = 'rgba(10, 46, 54, 0.2)';
+      ctx.beginPath();
+      ctx.arc(cx, cy + 3, 20, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#FFFFFF';
+      ctx.beginPath();
+      ctx.arc(cx, cy, 18, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#00B5AD';
+      ctx.beginPath();
+      ctx.arc(cx, cy, 13, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#FFFFFF';
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - 7);
+      ctx.lineTo(cx + 6, cy + 5);
+      ctx.lineTo(cx, cy + 2);
+      ctx.lineTo(cx - 6, cy + 5);
+      ctx.closePath();
+      ctx.fill();
+
+      requestAnimationFrame(drawMapLoop);
+    }
+
+    window.addEventListener('resize', resizeCanvas);
+    window.addEventListener('load', async () => {
+      renderAll();
+      resizeCanvas();
+      drawMapLoop();
+      await restoreSavedAudio();
+    });
+  </script>
+</body>
+</html>
